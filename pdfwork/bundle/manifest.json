@@ -1,0 +1,55 @@
+{
+  "created_at": "2026-11-29T02:28:18.168229+00:00",
+  "agent": "deepseek-harness",
+  "repository": "C:\\Users\\SLR\\Desktop2\\slr\\ennb\\aim\\c++\\aim_oop",
+  "files": [
+    {
+      "path": "sessions/--C-Users-SLR-Desktop2-slr-ennb-aim-c~002B~002B-aim_oop--/49f4e90e-446d-4efa-bbbe-2b76362995a2/session.v4.jsonl.zstd.decompressed.jsonl",
+      "mode": "full",
+      "offset": 0,
+      "result_size": 2528777,
+      "result_sha256": "ae0a13cb5a3d2b5c49e23cc19d5d495f51fffd5ec6cf66875cb9fa27039c003f",
+      "chunk_sha256": "ae0a13cb5a3d2b5c49e23cc19d5d495f51fffd5ec6cf66875cb9fa27039c003f"
+    },
+    {
+      "path": "sessions/--C-Users-SLR-Desktop2-slr-ennb-aim-c~002B~002B-aim_oop--/eb802006-ea17-4a3d-99a8-2dde891b11f2/session.v4.jsonl.zstd.decompressed.jsonl",
+      "mode": "full",
+      "offset": 0,
+      "result_size": 2336087,
+      "result_sha256": "b5270e1c37661632116da77af9896fdd8c6cd6272594c14d35f7bf65be21041e",
+      "chunk_sha256": "b5270e1c37661632116da77af9896fdd8c6cd6272594c14d35f7bf65be21041e"
+    },
+    {
+      "path": "sessions/--C-Users-SLR-Desktop2-slr-ennb-aim-c~002B~002B-aim_oop--/session-065b01e1-647b-4a38-aa5d-33ca1b116691/session.v4.jsonl.zstd.decompressed.jsonl",
+      "mode": "full",
+      "offset": 0,
+      "result_size": 2877463,
+      "result_sha256": "f85bc800600e502ff1078789fb0250d3bfa1827c69e06f4ac2e9b958d82f8700",
+      "chunk_sha256": "f85bc800600e502ff1078789fb0250d3bfa1827c69e06f4ac2e9b958d82f8700"
+    },
+    {
+      "path": "sessions/--C-Users-SLR-Desktop2-slr-ennb-aim-c~002B~002B-aim_oop--/session-26697378-6bce-4520-a1bc-f7838f7f5cee/session.v4.jsonl.zstd.decompressed.jsonl",
+      "mode": "full",
+      "offset": 0,
+      "result_size": 495,
+      "result_sha256": "5974ef2ed5ec5d55b8e1ac384ecf6ea4ba9d6c54bb72fac4ebb797738dab5e81",
+      "chunk_sha256": "5974ef2ed5ec5d55b8e1ac384ecf6ea4ba9d6c54bb72fac4ebb797738dab5e81"
+    },
+    {
+      "path": "sessions/--C-Users-SLR-Desktop2-slr-ennb-aim-c~002B~002B-aim_oop--/session-35408be1-18be-42cc-a141-922fb9166e5b/session.v4.jsonl.zstd.decompressed.jsonl",
+      "mode": "full",
+      "offset": 0,
+      "result_size": 495,
+      "result_sha256": "c6db0dc0c55bf1353919cd00f93027c2b4e5049f180185f90a59767c4bad8d44",
+      "chunk_sha256": "c6db0dc0c55bf1353919cd00f93027c2b4e5049f180185f90a59767c4bad8d44"
+    },
+    {
+      "path": "sessions/--C-Users-SLR-Desktop2-slr-ennb-aim-c~002B~002B-aim_oop--/session-b13aa6c8-f754-4083-a2d5-5b25e2c9ca20/session.v4.jsonl.zstd.decompressed.jsonl",
+      "mode": "full",
+      "offset": 0,
+      "result_size": 2056788,
+      "result_sha256": "f8177631244e10eb427b5bf48f4365d8dc1016c6d6cab55e5fdc3b84d779d01a",
+      "chunk_sha256": "f8177631244e10eb427b5bf48f4365d8dc1016c6d6cab55e5fdc3b84d779d01a"
+    }
+  ]
+}

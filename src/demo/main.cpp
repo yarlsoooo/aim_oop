@@ -9,6 +9,10 @@
 #include <string>
 #include <vector>
 
+// The demo entry point belongs to the app layer: it drives the core library
+// only through public interfaces and owns nothing but console formatting, so
+// all of its non-main code lives in the app namespace.
+namespace app {
 namespace {
 
 std::string describe(const warehouse::PickStation& station) {
@@ -39,6 +43,7 @@ void print_decision(const dispatch::DispatchDecision& decision) {
 }
 
 }  // namespace
+}  // namespace app
 
 int main() {
     std::cout << app::version << '\n';
@@ -62,7 +67,7 @@ int main() {
         std::cout << "ORDER " << order.id << " " << order.sku << " "
                   << order.quantity << '\n';
         const dispatch::DispatchDecision decision = scheduler.submit(order);
-        print_decision(decision);
+        app::print_decision(decision);
         if (order.id == "O1") {
             consistent = consistent && decision.accepted &&
                          decision.station_id == "S1";
@@ -72,7 +77,7 @@ int main() {
         } else {
             consistent = consistent && !decision.accepted;
         }
-        print_state(inventory);
+        app::print_state(inventory);
     }
 
     std::cout << "COMPLETE O1\n";
@@ -82,13 +87,13 @@ int main() {
     if (!completed) {
         std::cout << "  -> completion failed: " << failure_reason << '\n';
     }
-    print_state(inventory);
+    app::print_state(inventory);
 
     std::cout << "ORDER O4 SKU-A 3\n";
     const dispatch::DispatchDecision last = scheduler.submit({"O4", "SKU-A", 3});
-    print_decision(last);
+    app::print_decision(last);
     consistent = consistent && !last.accepted;
-    print_state(inventory);
+    app::print_state(inventory);
 
     std::cout << "trace (" << trace.events().size() << " events)\n";
     for (const audit::TraceEvent& event : trace.events()) {

@@ -7,8 +7,6 @@
 #include <utility>
 #include <vector>
 
-#include "app/cli.hpp"
-
 namespace dispatch {
 namespace {
 
@@ -16,11 +14,15 @@ bool is_space(char character) {
     return std::isspace(static_cast<unsigned char>(character)) != 0;
 }
 
-bool valid_sku(const std::string& sku) {
-    if (sku.empty()) {
+// The dispatch layer validates the identifiers it dispatches and records. The
+// rule is the same one the app layer exposes for input cleaning, but keeping
+// it local avoids an upward dependency: dispatch may only depend on warehouse
+// and audit, so the core library stays reusable by any entry point.
+bool valid_identifier(const std::string& text) {
+    if (text.empty()) {
         return false;
     }
-    return !is_space(sku.front()) && !is_space(sku.back());
+    return !is_space(text.front()) && !is_space(text.back());
 }
 
 }  // namespace
@@ -40,11 +42,11 @@ DispatchDecision Scheduler::submit(const warehouse::Order& order) {
     decision.order_id = order.id;
     decision.station_id.clear();
 
-    if (!app::valid_order_id(order.id)) {
+    if (!valid_identifier(order.id)) {
         decision.reason = "invalid order id";
         return decision;
     }
-    if (!valid_sku(order.sku)) {
+    if (!valid_identifier(order.sku)) {
         decision.reason = "invalid sku";
         return decision;
     }
@@ -92,11 +94,11 @@ bool Scheduler::complete(const std::string& station_id,
                          const std::string& order_id,
                          std::string& failure_reason) {
     failure_reason.clear();
-    if (!app::valid_station_id(station_id)) {
+    if (!valid_identifier(station_id)) {
         failure_reason = "invalid station id";
         return false;
     }
-    if (!app::valid_order_id(order_id)) {
+    if (!valid_identifier(order_id)) {
         failure_reason = "invalid order id";
         return false;
     }

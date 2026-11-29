@@ -17,7 +17,26 @@ ctest --test-dir build --output-on-failure
 
 ## ROS 2 演示
 
-ROS 2 部分在 `ros2_ws/` 中独立构建，复用 `include/` 和 `src/` 的核心实现。课程使用 ROS 2 Jazzy，演示不依赖硬件。命令见题面 Q2。
+ROS 2 部分在 `ros2_ws/` 中独立构建，复用 `include/` 和 `src/` 的核心实现。课程使用 ROS 2 Jazzy，演示不依赖硬件、GUI 或外部服务。
+
+```bash
+source /opt/ros/jazzy/setup.bash
+cd ros2_ws
+colcon build --symlink-install
+source install/setup.bash
+ros2 launch warehouse_dispatch warehouse_demo.launch.py
+```
+
+`warehouse_simulator` 每 300 ms 向 `/warehouse_events` 发布一条固定事件；`warehouse_dispatcher` 用 Q1 核心库处理事件，并把结果发布到 `/dispatch_results`。终端应依次只出现以下六条结果，随后两个节点自动退出、命令返回提示符：
+
+```text
+ACCEPT O1 S1
+ACCEPT O2 S2
+REJECT O3
+COMPLETE O1
+REJECT O4
+WAITED 1
+```
 
 ## 文档交付
 

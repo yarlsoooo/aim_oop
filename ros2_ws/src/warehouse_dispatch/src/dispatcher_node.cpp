@@ -6,33 +6,52 @@
 #include <rclcpp/rclcpp.hpp>
 #include <std_msgs/msg/string.hpp>
 
+#include <chrono>
+#include <iostream>
+#include <memory>
+#include <optional>
 #include <sstream>
+#include <stdexcept>
 #include <string>
-#include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace warehouse_dispatch {
 namespace {
 
-warehouse::Inventory make_inventory() {
+warehouse::Inventory make_initial_inventory() {
     warehouse::Inventory inventory;
     inventory.add_station("S1", 3);
     inventory.add_station("S2", 2);
     return inventory;
 }
 
+std::vector<std::string> split_fields(const std::string& text) {
+    std::istringstream input(text);
+    std::vector<std::string> fields;
+    std::string field;
+    while (input >> field) {
+        fields.push_back(field);
+    }
+    return fields;
 }
 
+}  // namespace
+
+// Subscribes to the fixed event script, drives the Q1 core library and
+// republishes the core decisions. The node owns no dispatch state of its
+// own: inventory, candidate filtering and the state machine live in
+// warehouse_core, which compiles the same aim_oop_core sources.
 class DispatcherNode final : public rclcpp::Node {
 public:
     explicit DispatcherNode(
         std::unique_ptr<dispatch::DispatchPolicy> dispatch_policy)
-        : Node("warehouse_dispatcher"),
-          inventory_(make_inventory()),
+        : rclcpp::Node("warehouse_dispatcher"),
+          inventory_(make_initial_inventory()),
           scheduler_(inventory_, std::move(dispatch_policy), trace_) {
         result_publisher_ = create_publisher<std_msgs::msg::String>(
             "dispatch_results", 10);
-        subscription_ = create_subscription<std_msgs::msg::String>(
+        event_subscription_ = create_subscription<std_msgs::msg::String>(
             "warehouse_events", 10,
             [this](const std_msgs::msg::String::SharedPtr message) {
                 handle_event(message->data);
@@ -41,84 +60,108 @@ public:
 
 private:
     void handle_event(const std::string& text) {
-        std::istringstream input(text);
-        std::vector<std::string> fields;
-        std::string field;
-        while (input >> field) {
-            fields.push_back(field);
+        const std::vector<std::string> fields = split_fields(text);
+        if (fields.size() == 4 && fields[0] == "ORDER") {
+            handle_order(fields[1], fields[2], fields[3]);
+            return;
         }
         if (fields.size() == 2 && fields[0] == "COMPLETE") {
-            std::string failure;
-            const auto station = accepted_stations_.find(fields[1]);
-            if (station == accepted_stations_.end()) {
-                publish("BAD_COMPLETE", fields[1] + " unknown order");
-                return;
-            }
-            const bool accepted = scheduler_.complete(
-                station->second, fields[1], failure);
-            publish(accepted ? "COMPLETE" : "BAD_COMPLETE",
-                    fields[1] + (accepted ? "" : " " + failure));
+            handle_complete(fields[1]);
             return;
         }
         if (fields.size() == 2 && fields[0] == "WAIT") {
-            publish("WAITED", fields[1]);
-            rclcpp::shutdown();
+            handle_wait(fields[1]);
             return;
         }
-        if (fields.size() != 4) {
-            publish("BAD", text);
+        RCLCPP_WARN(get_logger(), "ignoring malformed warehouse event '%s'",
+                    text.c_str());
+    }
+
+    void handle_order(const std::string& order_id, const std::string& sku,
+                      const std::string& quantity_text) {
+        int quantity = 0;
+        try {
+            std::size_t parsed = 0;
+            quantity = std::stoi(quantity_text, &parsed);
+            if (parsed != quantity_text.size()) {
+                throw std::invalid_argument("trailing characters");
+            }
+        } catch (const std::exception&) {
+            RCLCPP_WARN(get_logger(),
+                        "ignoring order '%s' with invalid quantity '%s'",
+                        order_id.c_str(), quantity_text.c_str());
             return;
         }
-        if (fields[0] == "ORDER") {
-            int quantity = 0;
-            try {
-                quantity = std::stoi(fields[3]);
-            } catch (const std::exception&) {
-                publish("BAD", text);
-                return;
-            }
-            const warehouse::Order order{fields[1], fields[2],
-                                         quantity};
-            const auto decision = scheduler_.submit(order);
-            if (decision.accepted) {
-                accepted_stations_.emplace(decision.order_id,
-                                           decision.station_id);
-            }
-            publish(decision.accepted ? "ACCEPT" : "REJECT",
-                    decision.accepted
-                        ? decision.order_id + " " + decision.station_id
-                        : decision.order_id);
-        } else if (fields.size() == 4 && fields[0] == "COMPLETE") {
-            std::string failure;
-            const bool accepted = scheduler_.complete(
-                fields[1], fields[2], failure);
-            publish(accepted ? "COMPLETE" : "BAD_COMPLETE",
-                    fields[2] + (accepted ? "" : " " + failure));
+        const warehouse::Order order{order_id, sku, quantity};
+        const dispatch::DispatchDecision decision = scheduler_.submit(order);
+        if (decision.accepted) {
+            publish_result("ACCEPT " + decision.order_id + " " +
+                           decision.station_id);
         } else {
-            publish("BAD", text);
+            publish_result("REJECT " + decision.order_id);
         }
     }
 
-    void publish(const std::string& status, const std::string& detail) {
+    void handle_complete(const std::string& order_id) {
+        const std::optional<std::string> station_id =
+            find_active_station(order_id);
+        if (!station_id.has_value()) {
+            RCLCPP_WARN(get_logger(), "no busy station holds order '%s'",
+                        order_id.c_str());
+            return;
+        }
+        std::string failure_reason;
+        if (scheduler_.complete(*station_id, order_id, failure_reason)) {
+            publish_result("COMPLETE " + order_id);
+        } else {
+            RCLCPP_WARN(get_logger(), "cannot complete order '%s': %s",
+                        order_id.c_str(), failure_reason.c_str());
+        }
+    }
+
+    void handle_wait(const std::string& event_id) {
+        publish_result("WAITED " + event_id);
+        // Let the middleware flush the last result, then end the process so
+        // the launch file returns to the shell prompt by itself.
+        shutdown_timer_ = create_wall_timer(std::chrono::milliseconds(200),
+                                            []() { rclcpp::shutdown(); });
+    }
+
+    std::optional<std::string> find_active_station(
+        const std::string& order_id) const {
+        for (const warehouse::PickStation& station :
+             scheduler_.inventory().stations()) {
+            const bool busy =
+                station.robot_state == warehouse::RobotState::busy;
+            if (busy && station.current_order_id == order_id) {
+                return station.id;
+            }
+        }
+        return std::nullopt;
+    }
+
+    void publish_result(const std::string& text) {
         std_msgs::msg::String message;
-        message.data = status + " " + detail;
-        RCLCPP_INFO(get_logger(), "%s", message.data.c_str());
+        message.data = text;
         result_publisher_->publish(message);
+        std::cout << text << std::endl;
     }
 
     warehouse::Inventory inventory_;
     audit::Trace trace_;
     dispatch::Scheduler scheduler_;
-    std::unordered_map<std::string, std::string> accepted_stations_;
     rclcpp::Publisher<std_msgs::msg::String>::SharedPtr result_publisher_;
-    rclcpp::Subscription<std_msgs::msg::String>::SharedPtr subscription_;
+    rclcpp::Subscription<std_msgs::msg::String>::SharedPtr event_subscription_;
+    rclcpp::TimerBase::SharedPtr shutdown_timer_;
 };
 
 }  // namespace warehouse_dispatch
 
 int main(int argc, char** argv) {
     rclcpp::init(argc, argv);
-    rclcpp::spin(std::make_unique<warehouse_dispatch::DispatcherNode>(
-        dispatch::make_policy("priority")));
+    auto node = std::make_shared<warehouse_dispatch::DispatcherNode>(
+        dispatch::make_policy("priority"));
+    rclcpp::spin(node);
     rclcpp::shutdown();
+    return 0;
 }
